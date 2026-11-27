@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, inject, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
+import ArticleReviewChip from './ArticleReviewChip.vue'
+import { useArticleReviewSequence } from '@/composables/useArticleReviewSequence'
 import {
   CdxButton,
   CdxIcon,
@@ -13,13 +15,13 @@ import {
   cdxIconBookmark,
   cdxIconBookmarkOutline,
   cdxIconDownTriangle,
-  cdxIconDownload,
   cdxIconEdit,
   cdxIconEllipsis,
   cdxIconHistory,
   cdxIconLanguage,
   cdxIconSearch,
   cdxIconSettings,
+  cdxIconShare,
   cdxIconStar,
   cdxIconUnStar,
 } from '@wikimedia/codex-icons'
@@ -73,6 +75,9 @@ const props = withDefaults(defineProps<Props>(), {
 })
 
 const route = useRoute()
+const showReviewChip = useArticleReviewSequence(computed(() =>
+  props.mainPage || props.activeView === 'edit' ? '' : String(route.query.title || props.title),
+))
 
 const savedPagesTo = computed(() => {
   if (!props.savedPagesRoute?.length) return null
@@ -107,6 +112,7 @@ const emit = defineEmits<{
   watchClick: []
   bookmarkClick: []
   downloadClick: []
+  shareClick: []
   moreClick: []
   languageSelect: [link: ArticleLanguageLink]
   languageSettingsClick: []
@@ -282,29 +288,7 @@ function onLanguagePick(row: ArticleLanguageLink) {
       >
         <CdxIcon :icon="cdxIconLanguage" />
       </button>
-      <div
-        v-if="isLoggedOut"
-        class="article-header__icon-toolbar-group article-header__icon-toolbar-group--end"
-      >
-        <button
-          type="button"
-          class="article-header__icon-tool"
-          aria-label="Download"
-          @click="$emit('downloadClick')"
-        >
-          <CdxIcon :icon="cdxIconDownload" />
-        </button>
-        <button
-          type="button"
-          class="article-header__icon-tool"
-          aria-label="Edit"
-          @click="$emit('editClick')"
-        >
-          <CdxIcon :icon="cdxIconEdit" />
-        </button>
-      </div>
-      <template v-else>
-        <!-- Minerva (logged in): bookmark (save page), as in production. -->
+      <div class="article-header__icon-toolbar-group article-header__icon-toolbar-group--end">
         <button
           type="button"
           class="article-header__icon-tool"
@@ -317,14 +301,6 @@ function onLanguagePick(row: ArticleLanguageLink) {
         <button
           type="button"
           class="article-header__icon-tool"
-          aria-label="View history"
-          @click="$emit('historyClick')"
-        >
-          <CdxIcon :icon="cdxIconHistory" />
-        </button>
-        <button
-          type="button"
-          class="article-header__icon-tool"
           aria-label="Edit"
           @click="$emit('editClick')"
         >
@@ -332,13 +308,13 @@ function onLanguagePick(row: ArticleLanguageLink) {
         </button>
         <button
           type="button"
-          class="article-header__icon-tool article-header__icon-tool--more"
-          aria-label="More options"
-          @click="$emit('moreClick')"
+          class="article-header__icon-tool"
+          aria-label="Share"
+          @click="$emit('shareClick')"
         >
-          <CdxIcon :icon="cdxIconEllipsis" />
+          <CdxIcon :icon="cdxIconShare" />
         </button>
-      </template>
+      </div>
     </div>
 
     <CdxPopover
@@ -398,9 +374,12 @@ function onLanguagePick(row: ArticleLanguageLink) {
       <a v-else href="#" @click.prevent>saved items</a>.
     </CdxToast>
 
-    <p v-if="effectiveSkin === 'desktop' && !props.mainPage" class="article-header__tagline">
-      {{ DEFAULT_TAGLINE }}
-    </p>
+    <div v-if="!props.mainPage && props.activeView !== 'edit' && (effectiveSkin === 'desktop' || showReviewChip)" class="article-header__review-row">
+      <p v-if="effectiveSkin === 'desktop'" class="article-header__tagline">
+        {{ DEFAULT_TAGLINE }}
+      </p>
+      <ArticleReviewChip v-if="showReviewChip" :article-title="title" />
+    </div>
   </header>
 </template>
 
@@ -633,6 +612,23 @@ function onLanguagePick(row: ArticleLanguageLink) {
   font-family: var(--font-family-base);
   font-size: var(--font-size-small, 14px);
   color: var(--color-base);
+}
+
+.article-header__review-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--spacing-50);
+  margin-block-start: var(--spacing-50);
+}
+
+.article-header[data-skin='mobile'] .article-header__review-row {
+  justify-content: flex-end;
+  margin-block: var(--spacing-50, 8px);
+}
+
+.article-header__review-row .article-header__tagline {
+  margin: 0;
 }
 
 /* Mobile (Minerva) icon toolbar — replaces the desktop text actions row. */
